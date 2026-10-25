@@ -45,33 +45,38 @@ jobs:
               --notes-file - <<'NOTES'
           ## Mi újság ebben a verzióban
 
-          **Windowson a védelem csak a Program Files alól települ.** A tiltást tartó
-          háttérszolgáltatás rendszerjoggal az app saját programfájlját futtatja. Ha az
-          app máshova (például `C:\Breaker`) települt, azt a mappát a gép bármely
-          felhasználója módosíthatja — így azt is, amit a szolgáltatás rendszerjoggal
-          futtat. Mostantól:
+          **macOS-en a háttérszolgáltatás a saját, védett helyéről fut.** A tiltást tartó
+          háttérszolgáltatás rendszerjoggal fut. Eddig az app saját fájljait futtatta —
+          az app mappáját pedig az, aki az appot telepítette, jelszó nélkül
+          módosíthatta. Egy ilyen módosítás a következő újraindításkor rendszerjoggal
+          futott volna. Mostantól:
 
-          - A „Védelem telepítése” és a „Háttérszolgáltatás frissítése” csak a Program
-            Files alól működik; máshonnan megmondja, mit kell tenni.
-          - Ha az app nem a Program Files alatt van, egy tartós sáv kéri az
-            áttelepítést — akkor is, ha a védelem onnan már korábban felkerült. A
-            teendő: futtasd újra a telepítőt, a mappaválasztásnál add meg a Program
-            Files alatti mappát (alapból `C:\Program Files\Breaker`), és az onnan induló
-            appban telepítsd újra a védelmet.
-          - Az őr máshonnan nem indítja újra a leállított szolgáltatást. Ezért amíg nem
-            költözteted, egy frissítés után a gép újraindításáig a teljes lista tilt.
-          - Az áttelepítés a régi mappát törli; ha a védelem fel volt telepítve, amíg az
-            új helyről újra nem telepíted, a teljes lista tilt.
+          - A „Védelem telepítése” a háttérszolgáltatást egy csak a rendszer által
+            írható helyre teszi (`/Library/Application Support/Breaker/runtime`), a
+            hivatalos Node.js-szel, amit a telepítés egyszer letölt (kb. 28 MB). Az app
+            mappájából semmi nem fut rendszerjoggal.
+          - Ha a védelem már fent van, az app egy sávot mutat:
+            **„Áthelyezés a védett helyre”** — egy rendszergazdai jóváhagyás.
+          - Az app törlése vagy áthelyezése a védett helyről futó háttérszolgáltatást
+            nem érinti: tovább tilt a beállított szabályokkal. Teljes eltávolítás:
+            `sudo sh "/Library/Application Support/Breaker/uninstall-macos.sh"`.
+          - A későbbi kiadásokat a háttérszolgáltatás aláírva, jelszó nélkül veszi át —
+            amint a kiadások aláírva érkeznek. Ez a kiadás még aláíratlan: addig a
+            háttérszolgáltatás csak akkor frissül, ha a sáv kéri (egy jelszó).
+          - Ha egy frissítés után az új háttérszolgáltatás nem indul el, néhány perc
+            múlva magától visszaáll az előzőre.
 
-          **Őszinte korlát:** egy korábban máshonnan telepített szolgáltatást a Windows
-          a gép indulásakor továbbra is onnan indít, amíg a védelmet a Program Files
-          alól újra nem telepíted.
+          **Őszinte korlátok:**
 
-          **A „Háttérszolgáltatás frissítése” hibája látható marad** — eddig a
-          következő frissítés egy pillanat alatt eltüntette, és a felolvasó sem mondta
-          el.
+          - A védelmet rendszergazda telepítse, az Alkalmazások mappából: az első
+            telepítéskor azt hagyja jóvá, amit a gépen lévő app felkínál.
+          - macOS 13.5 vagy újabb kell hozzá (ingyenes frissítés). macOS 13.0–13.4-en
+            a háttérszolgáltatás a régi módon, az app mappájából fut tovább.
+          - A „Háttérelemek” között a háttérszolgáltatás „node” néven is megjelenhet.
+          - Egy régebbi appverzió „Háttérszolgáltatás frissítése” gombja a régi
+            elrendezést tenné vissza.
 
-          macOS-en, Androidon és iPhone-on semmi nem változott.
+          Windowson, Androidon és iPhone-on semmi nem változott.
           NOTES
           fi
 
