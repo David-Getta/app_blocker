@@ -121,6 +121,13 @@ data class SessionRec(
     val pendingKeywords: List<String>? = null,
     /** ha igaz, a teljesítés a MEGBÍZOTTAT veszi le — a terv végén az ő jelmondatával */
     val pendingPartnerRemoval: Boolean = false,
+    /**
+     * Ha van, a teljesítés ennek az APPNAK a korlátját írja át — a
+     * [pendingAppLimit]-re, vagy ha az null, leveszi. Két mező, mert a levétel
+     * és a „nincs ilyen kérés” nem ugyanaz.
+     */
+    val pendingAppPackage: String? = null,
+    val pendingAppLimit: AppLimitLogic.AppLimit? = null,
     /** hányszor volt rossz a jelmondat ebben a kísérletben — a plafonnál a kísérlet elszáll */
     val partnerTries: Int = 0,
 )
@@ -248,6 +255,12 @@ data class AppState(
     val burstTrips: Map<String, BurstTrip> = emptyMap(),
     /** A BETELÉSEK KÖNYVE: oldal → nap → darab, hét napig — a hét összegét a felület mondja. */
     val burstTripLog: Map<String, Map<String, Int>> = emptyMap(),
+    /** App-időkorlátok — csak EZEN a készüléken, a szinkronba nem mennek (core/AppLimits.kt). */
+    val appLimits: List<AppLimitLogic.AppLimit> = emptyList(),
+    /** Az app-korlátok számlálói (kulcs: csomagnév). */
+    val appCounters: Map<String, BurstLogic.State> = emptyMap(),
+    /** Melyik óraállás szerint íródtak a számlálók — ebből látszik az átállítás. */
+    val appClock: AppLimitLogic.Clock? = null,
     /**
      * Munkamenet-csomagok: „most csak EZ mehet”.
      *
@@ -707,13 +720,14 @@ object BreakerStore {
         } ?: JSONObject.NULL)
         // Az adag-számlálók. Blokkolási döntés függ tőlük: az app kilövése
         // nem törölheti a futó hűtést — az feloldás lenne, próbatétel nélkül.
-        put("bursts", JSONObject(s.bursts.mapValues { (_, b) ->
-            JSONObject().apply {
-                put("usedSeconds", b.usedSeconds)
-                put("lastAt", b.lastAt)
-                put("cooldownUntil", b.cooldownUntil)
-            }
-        }))
+        put("bursts", countersToJson(s.bursts))
+        // Az app-korlátok és a számlálóik: ugyanezért, az app kilövése nem
+        // enged vissza a kizárt játékba.
+        put("appLimits", JSONArray(s.appLimits.map { appLimitToJson(it) }))
+        put("appCounters", countersToJson(s.appCounters))
+        put("appClock", s.appClock?.let {
+            JSONObject().apply { put("offsetMs", it.offsetMs); put("bootCount", it.bootCount) }
+        } ?: JSONObject.NULL)
         // A mai betelés-darabszám: csak kijelzés, de az app újraindítása ne
         // nullázza — a „ma 3× betelt” a napról szól, nem a folyamat életéről.
         put("burstTrips", JSONObject(s.burstTrips.mapValues { (_, t) ->
@@ -798,9 +812,43 @@ object BreakerStore {
                 put("pendingKeywords", ses.pendingKeywords?.let { JSONArray(it) } ?: JSONObject.NULL)
                 put("pendingPartnerRemoval", ses.pendingPartnerRemoval)
                 put("partnerTries", ses.partnerTries)
+                put("pendingAppPackage", ses.pendingAppPackage ?: JSONObject.NULL)
+                put("pendingAppLimit", ses.pendingAppLimit?.let { appLimitToJson(it) } ?: JSONObject.NULL)
             }
         } ?: JSONObject.NULL)
     }
+
+    private fun countersToJson(counters: Map<String, BurstLogic.State>): JSONObject =
+        JSONObject(counters.mapValues { (_, b) ->
+            JSONObject().apply {
+                put("usedSeconds", b.usedSeconds)
+                put("lastAt", b.lastAt)
+                put("cooldownUntil", b.cooldownUntil)
+            }
+        })
+
+    private fun countersFromJson(o: JSONObject?): Map<String, BurstLogic.State> =
+        o?.keys()?.asSequence()?.mapNotNull { k ->
+            runCatching {
+                val b = o.getJSONObject(k)
+                k to BurstLogic.State(
+                    usedSeconds = b.optDouble("usedSeconds", 0.0),
+                    lastAt = b.optLong("lastAt", 0),
+                    cooldownUntil = b.optLong("cooldownUntil", 0),
+                )
+            }.getOrNull()
+        }?.toMap() ?: emptyMap()
+
+    private fun appLimitToJson(l: AppLimitLogic.AppLimit): JSONObject = JSONObject().apply {
+        put("packageName", l.packageName); put("label", l.label)
+        put("useSeconds", l.rule.burstSeconds); put("lockSeconds", l.rule.cooldownSeconds)
+        put("message", l.message)
+    }
+
+    private fun appLimitFromJson(o: JSONObject): AppLimitLogic.AppLimit? = AppLimitLogic.normalize(
+        o.optString("packageName"), o.optString("label"),
+        o.optLong("useSeconds", 0), o.optLong("lockSeconds", 0), o.optString("message"),
+    )
 
     private fun stepToJson(step: Step): JSONObject = JSONObject().apply {
         put("id", step.id)
@@ -1011,6 +1059,11 @@ object BreakerStore {
                         else SyncClient.stringsFromJson(ses.optJSONArray("pendingKeywords")),
                     pendingPartnerRemoval = ses.optBoolean("pendingPartnerRemoval", false),
                     partnerTries = ses.optInt("partnerTries", 0),
+                    pendingAppPackage = if (ses.isNull("pendingAppPackage")) null else ses.getString("pendingAppPackage"),
+                    // Sérült új szabálynál a kísérlet essen el (a runCatching miatt),
+                    // ne váljon csendben levétellé.
+                    pendingAppLimit = if (ses.isNull("pendingAppLimit")) null
+                        else requireNotNull(appLimitFromJson(ses.getJSONObject("pendingAppLimit"))),
                 )
             }
         }.getOrNull()?.takeIf { it.steps.isNotEmpty() && it.stepIndex in it.steps.indices }
@@ -1134,18 +1187,16 @@ object BreakerStore {
                 }
                 LimitLogic.SharedToday(sh.getString("selfDeviceId"), devices)
             }.getOrNull(),
-            bursts = o.optJSONObject("bursts")?.let { bo ->
-                bo.keys().asSequence().mapNotNull { k ->
-                    runCatching {
-                        val b = bo.getJSONObject(k)
-                        k to BurstLogic.State(
-                            usedSeconds = b.optDouble("usedSeconds", 0.0),
-                            lastAt = b.optLong("lastAt", 0),
-                            cooldownUntil = b.optLong("cooldownUntil", 0),
-                        )
-                    }.getOrNull()
-                }.toMap()
-            } ?: emptyMap(),
+            bursts = countersFromJson(o.optJSONObject("bursts")),
+            appLimits = o.optJSONArray("appLimits")?.let { arr ->
+                (0 until arr.length())
+                    .mapNotNull { i -> runCatching { appLimitFromJson(arr.getJSONObject(i)) }.getOrNull() }
+                    .distinctBy { it.packageName }
+            } ?: emptyList(),
+            appCounters = countersFromJson(o.optJSONObject("appCounters")),
+            appClock = o.optJSONObject("appClock")?.let { c ->
+                runCatching { AppLimitLogic.Clock(c.getLong("offsetMs"), c.getInt("bootCount")) }.getOrNull()
+            },
             burstTrips = o.optJSONObject("burstTrips")?.let { to ->
                 to.keys().asSequence().mapNotNull { k ->
                     runCatching {

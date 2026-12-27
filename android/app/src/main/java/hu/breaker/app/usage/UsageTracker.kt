@@ -144,18 +144,28 @@ object UsageTracker {
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** True when the user is present: screen on and not behind the lock screen. */
-    private fun userPresent(context: Context): Boolean {
+    internal fun userPresent(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isInteractive) return false
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         return !km.isKeyguardLocked
     }
 
-    /** Most recent foreground package, or the cached one when the window was quiet. */
-    private fun foregroundPackage(context: Context, now: Long): String? {
+    /** Az első kérdés ablaka: a szolgáltatás indulásakor már nyitott appot is meg kell látni. */
+    private const val FIRST_LOOK_MS = 60 * 60_000L
+
+    /**
+     * Most recent foreground package, or the cached one when the window was quiet.
+     * Két szál kérdezi (a mérés és az app-időkorlát), ezért zárolt. Az első
+     * kérdés egy órára néz vissza: enélkül a Breaker újraindulása után a már
+     * nyitott játékot a következő app-váltásig senki nem látná.
+     */
+    @Synchronized
+    internal fun foregroundPackage(context: Context, now: Long): String? {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
             ?: return null
-        val events = runCatching { usm.queryEvents(now - 15_000, now) }.getOrNull() ?: return cachedFgPackage
+        val lookBack = if (cachedFgPackage == null) FIRST_LOOK_MS else 15_000L
+        val events = runCatching { usm.queryEvents(now - lookBack, now) }.getOrNull() ?: return cachedFgPackage
         val e = UsageEvents.Event()
         var latest: String? = null
         while (events.hasNextEvent()) {

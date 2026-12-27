@@ -1013,6 +1013,11 @@ object SyncClient {
             bursts = meter.bursts,
             burstTrips = meter.burstTrips,
             burstTripLog = meter.burstTripLog,
+            // Az app-korlátok csak ezen a készüléken élnek; a futó kizárást a
+            // kör régi másolata nem vonhatja vissza.
+            appLimits = fresh.appLimits,
+            appCounters = fresh.appCounters,
+            appClock = fresh.appClock,
             quietSuggestions = fresh.quietSuggestions,
             digestWeekKey = fresh.digestWeekKey,
             digestLog = fresh.digestLog,

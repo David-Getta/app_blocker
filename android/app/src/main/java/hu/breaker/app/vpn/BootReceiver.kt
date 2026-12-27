@@ -14,8 +14,10 @@ class BootReceiver : BroadcastReceiver() {
         BreakerStore.init(context)
         val wasOn = BreakerStore.state.value.protectionOn
         val hasSites = BreakerStore.state.value.sites.isNotEmpty()
+        // Aki csak appot korlátoz, annak is induljon: az őr ebben a szolgáltatásban él.
+        val hasAppLimits = BreakerStore.state.value.appLimits.isNotEmpty()
         val consentOk = VpnService.prepare(context) == null
-        if ((wasOn || hasSites) && consentOk) {
+        if ((wasOn || hasSites || hasAppLimits) && consentOk) {
             BreakerVpnService.start(context)
         }
     }

@@ -39,6 +39,9 @@ CI is pontosan ezt építi minden pushnál.
   látható csatornán jönnek, lehúzható értesítésként; a heti ablakos menet
   előtti tíz perces szó a sajátján („Heti munkamenet”), hogy külön is
   elnémítható legyen.
+- **App-időkorlát**: a szolgáltatás két másodpercenként megnézi, mi van elöl, és
+  a letelt idejű appból a kezdőképernyőre dob, a felhasználó mondatával a
+  kijelzőn ([`feature-app-limits.md`](feature-app-limits.md)).
 - **Hétfő reggel héttől a szolgáltatás egy heti visszatekintést** ad: az
   elmúlt 7 nap mért ideje, a legtöbb (és a trend), menetek, feloldások, és a
   legnagyobb nem tiltott idővivő — ugyanaz a mondat, mint a gépen

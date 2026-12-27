@@ -183,6 +183,11 @@ ingyen van, rövidíteni vagy visszavonni sehogy.
   előretekerése nem rövidíti a szünetet: amennyi hátra volt, annyi van hátra.
   Részletek: `docs/feature-burst-limit.md`.
 
+- **App-időkorlát** (Android): „a Retro Bowl 8 perc után dobjon ki, és 5 percig
+  ne engedjen vissza”, a kijelzőn a saját mondatoddal. Szigorítani ingyen van,
+  lazítani vagy levenni próbatétel. Két rendszer-engedély kell hozzá, és nem
+  rendszerzár: az impulzus ellen véd. Részletek: `docs/feature-app-limits.md`.
+
 - **Zárlat: amikor a lazítás nem drága, hanem nincs** (mindhárom platform).
   Minden más súrlódás DRÁGÍT — a próbatétel ára idő és munka —, de ára van,
   tehát útja is. A zárlat lezárja: egy általad megadott ideig (1 órától 7

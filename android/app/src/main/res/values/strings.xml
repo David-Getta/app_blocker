@@ -28,6 +28,9 @@
       Hétfő reggel egy mondat az elmúlt hét napról — a gépen a felület mondja,
       itt a szűrő szolgáltatása, ami az app nélkül is fut. A szöveget a mag adja.
     -->
+    <!-- Betelt app-időkorlát, de a rendszer nem engedi a kidobást: ne maradjon csendben hatástalan. -->
+    <string name="app_limit_blind_title">Letelt az időd: %1$s</string>
+    <string name="app_limit_blind_text">A Breaker most nem tud kidobni, mert hiányzik a „Megjelenítés más alkalmazások felett” engedély. A Breakerben, az App-időkorlát kártyán adhatod meg.</string>
     <string name="digest_title">Heti visszatekintés</string>
     <string name="vpn_privatedns_title">A tiltás most nem érvényesül</string>
     <string name="vpn_privatedns_text">A rendszer szigorú Privát DNS-e (%1$s) megkerüli a Breaker szűrőjét. Beállítások → Hálózat és internet → Privát DNS: állítsd Automatikusra.</string>

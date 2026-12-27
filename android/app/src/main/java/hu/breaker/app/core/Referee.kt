@@ -294,6 +294,20 @@ object Referee {
                 abandons = state.abandons.filter { it.siteId != s.siteId },
             )
         }
+        // AZ APP-KORLÁT sem oldalhoz tartozik. Idáig csak próbatétellel lehet
+        // eljutni. Emelésnél a számláló marad (a futó szünet kivárandó),
+        // levételnél vele megy.
+        if (s.pendingAppPackage != null) {
+            val next = s.pendingAppLimit
+            return state.copy(
+                appLimits = if (next == null) state.appLimits.filter { it.packageName != s.pendingAppPackage }
+                    else state.appLimits.map { if (it.packageName == s.pendingAppPackage) next else it },
+                appCounters = if (next == null) state.appCounters - s.pendingAppPackage else state.appCounters,
+                unlockLog = state.unlockLog.filter { it > now - 30 * 24 * 3600_000L } + now,
+                session = null,
+                abandons = state.abandons.filter { it.siteId != s.siteId },
+            )
+        }
         // A KULCSSZAVAK sem oldalhoz tartoznak: a listát itt cseréljük, mert
         // idáig csak próbatétellel lehet eljutni — a levétel ára ez a menet volt.
         if (s.pendingKeywords != null) {
@@ -590,6 +604,62 @@ object Referee {
                 steps = armCurrent(plan.steps, 0, now), stepIndex = 0, createdAt = now,
                 pendingBurst = next?.burstSeconds ?: -1L,
                 pendingCooldown = next?.cooldownSeconds ?: -1L,
+            )
+            result = LimitChangeResult(applied = false, session = session)
+            state.copy(session = session, lastCombo = plan.comboKey)
+        }
+        return result!!
+    }
+
+    /**
+     * App-időkorlát felvétele vagy módosítása. Felvenni, kevesebb használatra
+     * vagy hosszabb szünetre állítani szigorítás, a szöveg pedig a felhasználó
+     * saját mondata — ezek azonnal élnek. Több használat vagy rövidebb szünet
+     * próbatétel. A futó szünetet a csere nem rövidíti.
+     */
+    fun setAppLimit(
+        packageName: String, label: String, useSeconds: Long?, lockSeconds: Long?, message: String, now: Long,
+    ): LimitChangeResult {
+        val next = AppLimitLogic.normalize(packageName, label, useSeconds, lockSeconds, message)
+            ?: throw if (packageName in AppLimitLogic.NEVER_LIMIT) {
+                RefereeException("Ez az app nem korlátozható: a telefon működéséhez kell.", "PROTECTED_APP")
+            } else {
+                RefereeException("Mindkét szám kell: használat is, szünet is.", "BAD_APP_LIMIT")
+            }
+        return changeAppLimit(next.packageName, next, now)
+    }
+
+    /** App-időkorlát levétele — próbatétel. */
+    fun removeAppLimit(packageName: String, now: Long): LimitChangeResult = changeAppLimit(packageName, null, now)
+
+    private fun changeAppLimit(packageName: String, next: AppLimitLogic.AppLimit?, now: Long): LimitChangeResult {
+        var result: LimitChangeResult? = null
+        BreakerStore.mutate { state ->
+            val current = state.appLimits.find { it.packageName == packageName }
+            val loosening = BurstLogic.isLoosening(current?.rule, next?.rule)
+            // Másik app szigorítása futó próbatétel mellett is mehet; UGYANEZÉ
+            // nem, mert a teljesítés felülírná a szigorúbb számokat.
+            if (state.session != null && (loosening || state.session.pendingAppPackage == packageName)) {
+                throw RefereeException("Előbb fejezd be a folyamatban lévő kísérletet.", "BUSY")
+            }
+            if (!loosening) {
+                result = LimitChangeResult(applied = true, session = null)
+                if (next == null) return@mutate state
+                if (current != null) {
+                    return@mutate state.copy(appLimits = state.appLimits.map { if (it.packageName == packageName) next else it })
+                }
+                if (state.appLimits.size >= AppLimitLogic.MAX_LIMITS) {
+                    throw RefereeException("Legfeljebb ${AppLimitLogic.MAX_LIMITS} app kaphat korlátot.", "TOO_MANY_APPS")
+                }
+                return@mutate state.copy(appLimits = state.appLimits + next, appCounters = state.appCounters - packageName)
+            }
+            // Az azonosító az appé: a feladott kísérlet tartozása is rá szól.
+            val siteId = "app:$packageName"
+            val plan = planLoosening(state, Kind.PAUSE, siteId, now)
+            val session = SessionRec(
+                id = BreakerStore.newId("ses"), kind = Kind.PAUSE, siteId = siteId, minutes = null,
+                steps = armCurrent(plan.steps, 0, now), stepIndex = 0, createdAt = now,
+                pendingAppPackage = packageName, pendingAppLimit = next,
             )
             result = LimitChangeResult(applied = false, session = session)
             state.copy(session = session, lastCombo = plan.comboKey)

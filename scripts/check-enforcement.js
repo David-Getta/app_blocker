@@ -380,6 +380,48 @@ const WIRES = [
     needle: 'lastSampleLine(lastSampleAt)',
     lost: 'a telefonon az utolsó mérés ideje nem jutna képernyőre',
   },
+  // AZ APP-IDŐKORLÁT LÁNCA: a mérő, az őr, a kidobás és a kapuk. Bármelyik
+  // kiesésével a kártya ott áll, a játék meg megy tovább.
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/vpn/BreakerVpnService.kt',
+    needle: 'appLimitGuard.start()',
+    lost: 'az app-időkorlát őre el sem indulna',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/apps/AppLimitGuard.kt',
+    needle: 'AppLimitMeter.tick(front, now, clock(now))',
+    lost: 'az app-időkorlát nem mérne semmit',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/apps/AppLimitGuard.kt',
+    needle: 'runCatching { show(hit, now) }',
+    lost: 'a letelt idejű app fölött nem jelenne meg a felhasználó mondata',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/apps/AppLimitGuard.kt',
+    needle: 'onCannotKick(hit.limit)',
+    lost: 'engedély nélkül az app-időkorlát csendben lenne hatástalan',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/core/SyncClient.kt',
+    needle: 'appCounters = fresh.appCounters',
+    lost: 'egy szinkron-kör visszavonhatná a futó app-kizárást',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/core/Referee.kt',
+    needle: 'val plan = planLoosening(state, Kind.PAUSE, siteId, now)\n            val session = SessionRec(\n                id = BreakerStore.newId("ses"), kind = Kind.PAUSE, siteId = siteId, minutes = null,\n                steps = armCurrent(plan.steps, 0, now), stepIndex = 0, createdAt = now,\n                pendingAppPackage = packageName, pendingAppLimit = next,',
+    lost: 'az app-időkorlát lazítása próbatétel nélkül menne',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/ui/AppUi.kt',
+    needle: 'state.sites.isEmpty() && state.appLimits.isEmpty()',
+    lost: 'app-időkorlát mellett a védelem egy koppintással kikapcsolható lenne',
+  },
+  {
+    file: 'android/app/src/main/java/hu/breaker/app/vpn/BootReceiver.kt',
+    needle: 'hasSites || hasAppLimits',
+    lost: 'újraindítás után az app-időkorlát nem indulna újra',
+  },
   // A CSATORNA-SZŰRŐ LÁNCA. Négy szem, és bármelyik kiesésével a szűrő
   // némán díszletté válik: az appban ott áll, a böngésző meg mindent enged.
   {

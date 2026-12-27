@@ -1,0 +1,62 @@
+# App-időkorlát: ennyi használat után kidob
+
+Csak Androidon. Egy telefonos app — például a Retro Bowl — **8 perc használat
+után kidob, és 5 percig nem enged vissza**. A kijelzőn közben a saját mondatod
+áll: „Olvass könyvet inkább.”
+
+Az oldalak adag-szabályának testvére ([`feature-burst-limit.md`](feature-burst-limit.md)),
+ugyanazzal a számlálóval, csak nem weboldalra, hanem telepített appra.
+
+## Hogyan használod
+
+1. A főképernyőn, az **App-időkorlát** kártyán: *App hozzáadása*.
+2. Kiválasztod az appot, a két számot (használat, szünet), és ha akarsz, írsz
+   egy mondatot. Apponként külön mondat adható.
+3. Két rendszer-engedély kell hozzá, a kártya mindkettőhöz odavisz:
+   - **Használati hozzáférés** — ebből látszik, melyik app van elöl;
+   - **Megjelenítés más alkalmazások felett** — e nélkül nincs mondat a játék
+     fölött, és a rendszer a kidobást sem engedi.
+
+Ha a GitHubról telepített appnál a kapcsoló szürke: *Beállítások → Alkalmazások
+→ Breaker → három pont → Korlátozott beállítások engedélyezése*.
+
+Amíg valami hiányzik, a kártya kiírja, hogy most nem dob ki. Ha így telik le az
+idő, értesítés szól róla.
+
+## A szabályok
+
+- **Szigorítani ingyen van**: felvenni, kevesebb használatra vagy hosszabb
+  szünetre állítani, és a mondatot átírni azonnal megy.
+- **Lazítani próbatétel**: több használat, rövidebb szünet vagy a levétel.
+  Zárlat alatt egyik sem indítható.
+- A futó szünetet az emelés nem engedi el: azt ki kell várni.
+- Ha egy szünetnyi ideig nem nyitod meg az appot, a számláló elölről indul.
+- Sötét kijelzőn vagy zárolt telefonon nem telik a használat, a szünet igen.
+- A szünet túléli az app kilövését és az újraindítást. Az óra átállítása nem
+  rövidíti.
+- Amíg van app-időkorlát, a védelem az appból nem kapcsolható ki, és a mérés
+  nem függ a statisztika kapcsolójától.
+
+A tárcsázó, a hívásfelület, a rendszer beállításai, a kezdőképernyő és a Breaker
+maga **nem korlátozható**: a telefon maradjon telefon, és az engedély legyen
+visszavonható.
+
+## Őszinte korlátok
+
+- **Nem rendszerzár.** A két engedély a rendszerbeállításokban próbatétel nélkül
+  visszavonható, a Breaker leállítható és letörölhető. Az impulzus ellen véd.
+- **Pár másodperc késés.** Két másodpercenként nézi, mi van elöl.
+- Osztott képernyőn és kis lebegő ablakban futó appot nem biztos, hogy észrevesz.
+- Újraindítás **és** óraállítás együtt rövidítheti a futó szünetet: újraindulás
+  után nincs mihez mérni, mennyi idő telt el.
+- **Eszközönként külön él**, a szinkron nem viszi át: minden telefonon más appok
+  vannak. iPhone-on ugyanerre a rendszer saját Képernyőideje való.
+
+## Hol van a kódban
+
+- `core/AppLimits.kt` — a szabály, a számláló, az óra igazítása. JVM-en tesztelt
+  (`AppLimitsTest.kt`).
+- `core/Referee.kt` — `setAppLimit`, `removeAppLimit`: a lazítás kapuja.
+- `apps/AppLimitGuard.kt` — a kidobás és a lap, a szűrő szolgáltatásában.
+- `apps/AppLimitAccess.kt` — engedélyek, app-lista, kivételek.
+- `ui/AppLimitCard.kt` — a kártya és a párbeszédek.

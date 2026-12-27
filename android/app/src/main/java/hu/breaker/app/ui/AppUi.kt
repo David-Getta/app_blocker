@@ -596,13 +596,13 @@ private fun HomeScreen(now: Long, vpnRunning: Boolean, onOpenChallenge: () -> Un
                         Button(onClick = { startProtection() }) { Text("Védelem bekapcsolása") }
                     }
                 }
-            } else if (state.sites.isEmpty()) {
+            } else if (state.sites.isEmpty() && state.appLimits.isEmpty()) {
                 OutlinedButton(onClick = { BreakerVpnService.stop(context) }) {
                     Text("Védelem kikapcsolása")
                 }
             } else {
                 Text(
-                    "A védelem az appból nem kapcsolható ki, amíg van blokkolt oldal. " +
+                    "A védelem az appból nem kapcsolható ki, amíg van blokkolt oldal vagy app-időkorlát. " +
                         "(A rendszer VPN-beállítása erősebb nálunk — ha ott kapcsolod ki, szólni fogunk.)",
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -748,6 +748,9 @@ private fun HomeScreen(now: Long, vpnRunning: Boolean, onOpenChallenge: () -> Un
                         Text(
                             if (ses.pendingKeywords != null) {
                                 "Folyamatban: kulcsszó levétele"
+                            } else if (ses.pendingAppPackage != null) {
+                                "Folyamatban: app-időkorlát ${if (ses.pendingAppLimit == null) "levétele" else "lazítása"} — " +
+                                    (state.appLimits.find { it.packageName == ses.pendingAppPackage }?.label ?: "")
                             } else if (ses.pendingLockdownWindows != null) {
                                 "Folyamatban: zárlat-ablak lazítása"
                             } else if (ses.pendingFocusEnd != null) {
@@ -1016,6 +1019,11 @@ private fun HomeScreen(now: Long, vpnRunning: Boolean, onOpenChallenge: () -> Un
                 },
                 // A törlés visszavonhatatlan: kérdezünk előtte, ahogy a gépen is.
                 onClear = { confirmUsageClear = true },
+            )
+
+            AppLimitCard(
+                state = state, now = now, vpnRunning = vpnRunning,
+                onOpenChallenge = onOpenChallenge, onError = { flowError = it },
             )
 
             // ÉRTESÍTÉSEK. A szünet vége, a betelő keret, a közelgő heti ablak és a
@@ -2089,7 +2097,7 @@ private val LIMIT_CHOICES_MIN = listOf(10, 20, 30, 45, 60, 90, 120)
  * lenne, és olyan nincs.
  */
 @Composable
-private fun MinuteField(value: Int?, max: Int, label: String, onValue: (Int?) -> Unit) {
+internal fun MinuteField(value: Int?, max: Int, label: String, onValue: (Int?) -> Unit) {
     var text by remember(value) { mutableStateOf(value?.toString() ?: "") }
     OutlinedTextField(
         value = text,
@@ -2631,6 +2639,9 @@ private fun ChallengeScreen(
         "Kész. A törlés 24 óra múlva válik véglegessé — addig visszavonhatod."
     } else if (session.pendingPartnerRemoval) {
         "Kész. A megbízott lekerült."
+    } else if (session.pendingAppPackage != null) {
+        if (session.pendingAppLimit == null) "Kész. Az app-időkorlát lekerült."
+        else "Kész. Az új időkorlát életbe lépett. A futó szünetet még ki kell várni."
     } else if (session.pendingKeywords != null) {
         "Kész. A kulcsszó lekerült — a gépi böngésző már nem tilt vele."
     } else if (session.pendingLockdownWindows != null) {
@@ -2672,6 +2683,10 @@ private fun ChallengeScreen(
         ) {
             Text(
                 if (session.pendingPartnerRemoval) "A megbízott levétele"
+                else if (session.pendingAppPackage != null) {
+                    val label = state.appLimits.find { it.packageName == session.pendingAppPackage }?.label ?: ""
+                    if (session.pendingAppLimit == null) "App-időkorlát levétele: $label" else "App-időkorlát lazítása: $label"
+                }
                 else if (session.pendingKeywords != null) "Kulcsszó levétele"
                 else if (session.pendingLockdownWindows != null) "Zárlat-ablak lazítása"
                 else if (session.pendingFocusEnd != null) "Munkamenet leállítása"
@@ -3239,7 +3254,7 @@ private fun StatusDot(text: String, color: Color) {
  * tekintetet a tartalomról.
  */
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
