@@ -45,38 +45,33 @@ jobs:
               --notes-file - <<'NOTES'
           ## Mi újság ebben a verzióban
 
-          **macOS-en a háttérszolgáltatás a saját, védett helyéről fut.** A tiltást tartó
-          háttérszolgáltatás rendszerjoggal fut. Eddig az app saját fájljait futtatta —
-          az app mappáját pedig az, aki az appot telepítette, jelszó nélkül
-          módosíthatta. Egy ilyen módosítás a következő újraindításkor rendszerjoggal
-          futott volna. Mostantól:
+          **App-időkorlát Androidon.** Egy telefonos app — például egy játék — a
+          beállított használat után kidob, és a beállított ideig nem enged vissza.
+          Például: 8 perc Retro Bowl után 5 perc szünet, a kijelzőn a saját mondatoddal:
+          „Olvass könyvet inkább.”
 
-          - A „Védelem telepítése” a háttérszolgáltatást egy csak a rendszer által
-            írható helyre teszi (`/Library/Application Support/Breaker/runtime`), a
-            hivatalos Node.js-szel, amit a telepítés egyszer letölt (kb. 28 MB). Az app
-            mappájából semmi nem fut rendszerjoggal.
-          - Ha a védelem már fent van, az app egy sávot mutat:
-            **„Áthelyezés a védett helyre”** — egy rendszergazdai jóváhagyás.
-          - Az app törlése vagy áthelyezése a védett helyről futó háttérszolgáltatást
-            nem érinti: tovább tilt a beállított szabályokkal. Teljes eltávolítás:
-            `sudo sh "/Library/Application Support/Breaker/uninstall-macos.sh"`.
-          - A későbbi kiadásokat a háttérszolgáltatás aláírva, jelszó nélkül veszi át —
-            amint a kiadások aláírva érkeznek. Ez a kiadás még aláíratlan: addig a
-            háttérszolgáltatás csak akkor frissül, ha a sáv kéri (egy jelszó).
-          - Ha egy frissítés után az új háttérszolgáltatás nem indul el, néhány perc
-            múlva magától visszaáll az előzőre.
+          - A főképernyőn, az **App-időkorlát** kártyán az „App hozzáadása” gombbal
+            vehető fel. Minden appnak saját ideje és saját mondata van.
+          - Két engedély kell hozzá: a **Használati hozzáférés** és a **Megjelenítés
+            más alkalmazások felett**. A kártya mindkettőhöz odavisz, és kiírja, ha
+            valami hiányzik. Ha a kapcsoló szürke: Beállítások → Alkalmazások → Breaker
+            → három pont → Korlátozott beállítások engedélyezése.
+          - Felvenni és szigorítani azonnal lehet. Több használat, rövidebb szünet
+            vagy a levétel próbatétel; zárlat alatt egyik sem indítható.
+          - A szünet túléli az app kilövését és a telefon újraindítását, és az óra
+            átállítása sem rövidíti.
+          - Amíg van beállított app, a védelem a Breakerből nem kapcsolható ki. A
+            tárcsázó, a beállítások és a kezdőképernyő nem korlátozható.
 
           **Őszinte korlátok:**
 
-          - A védelmet rendszergazda telepítse, az Alkalmazások mappából: az első
-            telepítéskor azt hagyja jóvá, amit a gépen lévő app felkínál.
-          - macOS 13.5 vagy újabb kell hozzá (ingyenes frissítés). macOS 13.0–13.4-en
-            a háttérszolgáltatás a régi módon, az app mappájából fut tovább.
-          - A „Háttérelemek” között a háttérszolgáltatás „node” néven is megjelenhet.
-          - Egy régebbi appverzió „Háttérszolgáltatás frissítése” gombja a régi
-            elrendezést tenné vissza.
+          - Ez nem rendszerzár: a két engedély a telefon beállításaiban visszavonható.
+          - A kidobás pár másodpercet késhet, és osztott képernyőn vagy lebegő
+            ablakban nem biztos, hogy észreveszi az appot.
+          - Újraindítás és óraállítás együtt rövidítheti a futó szünetet.
+          - Csak azon a telefonon él, ahol beállítottad; a szinkron nem viszi át.
 
-          Windowson, Androidon és iPhone-on semmi nem változott.
+          Windowson, macOS-en és iPhone-on semmi nem változott.
           NOTES
           fi
 
