@@ -184,7 +184,8 @@ ingyen van, rövidíteni vagy visszavonni sehogy.
   Részletek: `docs/feature-burst-limit.md`.
 
 - **App-időkorlát** (Android): „a Retro Bowl 8 perc után dobjon ki, és 5 percig
-  ne engedjen vissza”, a kijelzőn a saját mondatoddal. Szigorítani ingyen van,
+  ne engedjen vissza”. Más appokat is zárhat magával, és ha akarod, a saját
+  üzenetedet írja ki. Szigorítani ingyen van,
   lazítani vagy levenni próbatétel. Két rendszer-engedély kell hozzá, és nem
   rendszerzár: az impulzus ellen véd. Részletek: `docs/feature-app-limits.md`.
 

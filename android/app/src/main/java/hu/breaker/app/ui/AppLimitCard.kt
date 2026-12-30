@@ -2,10 +2,12 @@ package hu.breaker.app.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,8 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import hu.breaker.app.apps.AppLimitAccess
@@ -47,7 +52,8 @@ private val APP_LOCK_CHOICES_MIN = listOf(5, 10, 15, 30, 60)
 
 /**
  * APP-IDŐKORLÁT: ennyi használat után kidob, ennyi ideig nem enged vissza, és a
- * kijelzőre a felhasználó saját mondatát írja.
+ * kijelzőre a felhasználó saját mondatát írja, ha adott meg. Más appok is
+ * zárulhatnak vele.
  */
 @Composable
 internal fun AppLimitCard(
@@ -68,8 +74,8 @@ internal fun AppLimitCard(
             SectionLabel("App-időkorlát")
             Text(
                 "Egy telefonos app — például egy játék — ennyi használat után kidob, és ennyi ideig nem " +
-                    "enged vissza. Közben a saját mondatod áll a kijelzőn. Felvenni és szigorítani azonnal " +
-                    "megy; lazítani vagy levenni próbatétel.",
+                    "enged vissza. Más appokat is zárhat magával, és ha akarod, a saját mondatodat írja ki. " +
+                    "Felvenni és szigorítani azonnal megy; lazítani vagy levenni próbatétel.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (state.appLimits.isNotEmpty()) MissingAccess(context, usageOk, overlayOk, vpnRunning)
@@ -111,6 +117,8 @@ internal fun AppLimitCard(
         AppLimitDialog(
             app = app,
             current = state.appLimits.find { it.packageName == app.packageName },
+            others = state.appLimits.filter { it.packageName != app.packageName }
+                .map { AppLimitLogic.AppRef(it.packageName, it.label) },
             onDismiss = { editing = null },
             onChallenge = { editing = null; onOpenChallenge() },
         )
@@ -162,16 +170,20 @@ private fun MissingAccess(context: Context, usageOk: Boolean, overlayOk: Boolean
 private fun AppLimitRow(
     limit: AppLimitLogic.AppLimit, state: AppState, now: Long, onEdit: () -> Unit, onRemove: () -> Unit,
 ) {
-    val until = AppLimitLogic.lockedUntil(limit, state.appCounters, now)
+    val lock = AppLimitLogic.lockOn(limit.packageName, state.appLimits, state.appCounters, now)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(limit.label, fontWeight = FontWeight.Bold)
         Text(
             "${limit.rule.burstSeconds / 60} perc használat után ${limit.rule.cooldownSeconds / 60} perc szünet",
             style = MaterialTheme.typography.bodySmall,
         )
-        if (until != null) {
+        if (limit.alsoLocks.isNotEmpty()) {
+            Text("Vele zárul: ${limit.alsoLocks.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall)
+        }
+        if (lock != null) {
             Text(
-                "Szünet: még ${AppLimitLogic.countdown(until - now)}",
+                "Szünet: még ${AppLimitLogic.countdown(lock.until - now)}" +
+                    if (lock.source.packageName != limit.packageName) " (${lock.source.label} ideje telt le)" else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -185,16 +197,23 @@ private fun AppLimitRow(
     }
 }
 
+/** A telepített appok; null, amíg töltődik. */
 @Composable
-private fun AppPickerDialog(taken: Set<String>, onDismiss: () -> Unit, onPick: (AppLimitAccess.AppChoice) -> Unit) {
+private fun rememberInstalledApps(): List<AppLimitAccess.AppChoice>? {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppLimitAccess.AppChoice>?>(null) }
-    var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             runCatching { AppLimitAccess.launchableApps(context) }.getOrDefault(emptyList())
         }
     }
+    return apps
+}
+
+@Composable
+private fun AppPickerDialog(taken: Set<String>, onDismiss: () -> Unit, onPick: (AppLimitAccess.AppChoice) -> Unit) {
+    val apps = rememberInstalledApps()
+    var query by remember { mutableStateOf("") }
     val shown = (apps ?: emptyList()).filter {
         it.packageName !in taken && it.label.contains(query.trim(), ignoreCase = true)
     }
@@ -227,10 +246,71 @@ private fun AppPickerDialog(taken: Set<String>, onDismiss: () -> Unit, onPick: (
     )
 }
 
+/**
+ * Mely appok záruljanak együtt ezzel. Elöl a már korlátozottak állnak, mert
+ * leggyakrabban azok kellenek; de bármelyik telepített app választható, saját
+ * korlát nélkül is.
+ */
+@Composable
+private fun AlsoLocksDialog(
+    app: AppLimitAccess.AppChoice, chosen: List<AppLimitLogic.AppRef>, others: List<AppLimitLogic.AppRef>,
+    onDismiss: () -> Unit, onDone: (List<AppLimitLogic.AppRef>) -> Unit,
+) {
+    val apps = rememberInstalledApps()
+    var query by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(chosen) }
+    // A kiválasztott, de azóta letörölt app is a listán marad: levenni így is lehessen.
+    val all = (others + chosen + (apps ?: emptyList()).map { AppLimitLogic.AppRef(it.packageName, it.label) })
+        .distinctBy { it.packageName }
+        .filter { it.packageName != app.packageName && it.label.contains(query.trim(), ignoreCase = true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Mi záruljon vele?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Ha letelik az időd itt: ${app.label}, a szünet végéig ezek sem nyílnak meg.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (others.any { o -> picked.none { it.packageName == o.packageName } }) {
+                    OutlinedButton(onClick = { picked = (picked + others).distinctBy { it.packageName } }) {
+                        Text("Az összes korlátozott app")
+                    }
+                }
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    label = { Text("Keresés") }, modifier = Modifier.fillMaxWidth(),
+                )
+                if (apps == null) Text("Betöltés…", style = MaterialTheme.typography.bodySmall)
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(all, key = { it.packageName }) { ref ->
+                        val on = picked.any { it.packageName == ref.packageName }
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(value = on, role = Role.Checkbox) { want ->
+                                picked = if (want) picked + ref else picked.filter { it.packageName != ref.packageName }
+                            }.padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            Text(ref.label)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(picked) }) { Text("Kész") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Mégse") } },
+    )
+}
+
 @Composable
 private fun AppLimitDialog(
-    app: AppLimitAccess.AppChoice, current: AppLimitLogic.AppLimit?, onDismiss: () -> Unit, onChallenge: () -> Unit,
+    app: AppLimitAccess.AppChoice, current: AppLimitLogic.AppLimit?, others: List<AppLimitLogic.AppRef>,
+    onDismiss: () -> Unit, onChallenge: () -> Unit,
 ) {
+    var alsoLocks by remember { mutableStateOf(current?.alsoLocks ?: emptyList()) }
+    var pickingAlso by remember { mutableStateOf(false) }
     var useMin by remember { mutableStateOf(current?.rule?.burstSeconds?.let { (it / 60).toInt() }) }
     var lockMin by remember { mutableStateOf(current?.rule?.cooldownSeconds?.let { (it / 60).toInt() }) }
     var message by remember { mutableStateOf(current?.message ?: "") }
@@ -253,17 +333,23 @@ private fun AppLimitDialog(
                     value = lockMin, max = BurstLogic.MAX_COOLDOWN_MINUTES,
                     label = "vagy saját érték (perc)", onValue = { lockMin = it },
                 )
+                Text("Mi záruljon vele? (nem kötelező)", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (alsoLocks.isEmpty()) "Csak ez az app zárul." else alsoLocks.joinToString { it.label },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = { pickingAlso = true }) { Text("Appok kiválasztása…") }
                 OutlinedTextField(
                     value = message,
                     // Kódpontban vágunk a mag plafonjánál, hogy a mező azt mutassa, amit elment.
                     onValueChange = { message = TextLogic.takeCodePoints(it, AppLimitLogic.MAX_MESSAGE) },
-                    label = { Text("Mit írjon ki? (elhagyható)") },
+                    label = { Text("Üzenet (nem kötelező)") },
                     placeholder = { Text("Olvass könyvet inkább.") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     "Ha egy szünetnyi ideig nem nyitod meg, a számláló elölről indul. Szigorítani azonnal " +
-                        "megy; több használat vagy rövidebb szünet próbatétel.",
+                        "megy; több használat, rövidebb szünet vagy egy vele záruló app kivétele próbatétel.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -274,7 +360,7 @@ private fun AppLimitDialog(
                 try {
                     val r = Referee.setAppLimit(
                         app.packageName, app.label, useMin?.let { it * 60L }, lockMin?.let { it * 60L },
-                        message, System.currentTimeMillis(),
+                        message, System.currentTimeMillis(), alsoLocks,
                     )
                     if (r.applied) onDismiss() else onChallenge()
                 } catch (e: Referee.RefereeException) {
@@ -284,6 +370,13 @@ private fun AppLimitDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Mégse") } },
     )
+    if (pickingAlso) {
+        AlsoLocksDialog(
+            app = app, chosen = alsoLocks, others = others,
+            onDismiss = { pickingAlso = false },
+            onDone = { alsoLocks = it; pickingAlso = false },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

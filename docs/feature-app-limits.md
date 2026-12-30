@@ -10,8 +10,12 @@ ugyanazzal a számlálóval, csak nem weboldalra, hanem telepített appra.
 ## Hogyan használod
 
 1. A főképernyőn, az **App-időkorlát** kártyán: *App hozzáadása*.
-2. Kiválasztod az appot, a két számot (használat, szünet), és ha akarsz, írsz
-   egy mondatot. Apponként külön mondat adható.
+2. Kiválasztod az appot és a két számot (használat, szünet). Nem kötelező, de
+   adhatsz hozzá:
+   - **vele záruló appokat**: ha ennek az ideje letelik, a szünet végéig azok sem
+     nyílnak meg;
+   - egy **saját üzenetet**, apponként külön. Üzenet nélkül egy rövid alapszöveg áll
+     a lapon.
 3. Két rendszer-engedély kell hozzá, a kártya mindkettőhöz odavisz:
    - **Használati hozzáférés** — ebből látszik, melyik app van elöl;
    - **Megjelenítés más alkalmazások felett** — e nélkül nincs mondat a játék
@@ -23,11 +27,24 @@ Ha a GitHubról telepített appnál a kapcsoló szürke: *Beállítások → Alk
 Amíg valami hiányzik, a kártya kiírja, hogy most nem dob ki. Ha így telik le az
 idő, értesítés szól róla.
 
+## Vele záruló appok
+
+„Ha 5 percig játszottam a Retro Bowllal, a TikTokot se engedje.” A két app
+össze van kötve: a Retro Bowl idejének letelte mindkettőt zárja, ugyanaddig. A
+lap ki is mondja, melyik app miatt van zárva a másik.
+
+- A vele záruló appnak **nem kell saját korlát**, de lehet. Ha kettő is tartja,
+  a később lejáró számít.
+- **Egyirányú**: a TikTok használata a Retro Bowl idejét nem fogyasztja, és nem is
+  zárja. Ha oda-vissza kell, a TikToknak is adj korlátot, és kösd hozzá a másikat.
+- Hozzátenni ingyen van, kivenni próbatétel.
+
 ## A szabályok
 
 - **Szigorítani ingyen van**: felvenni, kevesebb használatra vagy hosszabb
   szünetre állítani, és a mondatot átírni azonnal megy.
-- **Lazítani próbatétel**: több használat, rövidebb szünet vagy a levétel.
+- **Lazítani próbatétel**: több használat, rövidebb szünet, egy vele záruló app
+  kivétele vagy a levétel.
   Zárlat alatt egyik sem indítható.
 - A futó szünetet az emelés nem engedi el: azt ki kell várni.
 - Ha egy szünetnyi ideig nem nyitod meg az appot, a számláló elölről indul.

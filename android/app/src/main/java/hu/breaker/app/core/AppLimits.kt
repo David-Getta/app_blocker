@@ -18,17 +18,31 @@ object AppLimitLogic {
     const val MAX_LABEL = 60
     const val MAX_MESSAGE = 140
     const val MAX_LIMITS = 50
+    /** Egy korláttal legfeljebb ennyi további app zárulhat. */
+    const val MAX_ALSO_LOCKS = 100
 
     /** Ennyi eltérés alatt nem óraállítás, csak pontatlanság. */
     private const val CLOCK_SLACK_MS = 1_000L
 
-    /** Egy app szabálya; a [message] üres is lehet, akkor az alapszöveg áll a lapon. */
+    /** Egy app a listán: a rendszer a csomagnevet ismeri, az ember a nevet. */
+    data class AppRef(val packageName: String, val label: String)
+
+    /**
+     * Egy app szabálya; a [message] elhagyható, akkor az alapszöveg áll a lapon.
+     * Az [alsoLocks] appjai VELE ZÁRULNAK: ha ennek az ideje letelik, a szünet
+     * végéig azok sem nyílnak meg — különben az egyik játékból a másikba lehetne
+     * átlépni. A használatot csak a szabály saját appja gyűjti.
+     */
     data class AppLimit(
         val packageName: String,
         val label: String,
         val rule: BurstLogic.Rule,
         val message: String = "",
+        val alsoLocks: List<AppRef> = emptyList(),
     )
+
+    /** Egy app most zárva van: melyik szabály miatt, és meddig. */
+    data class Lock(val source: AppLimit, val until: Long)
 
     /**
      * A fali óra helyzete: mikor indult a rendszer a fali óra szerint, és
@@ -57,17 +71,46 @@ object AppLimitLogic {
     /** Használható szabály, vagy null: csomagnév és mindkét szám kell hozzá. */
     fun normalize(
         packageName: String?, label: String?, useSeconds: Long?, lockSeconds: Long?, message: String?,
+        alsoLocks: List<AppRef> = emptyList(),
     ): AppLimit? {
         val pkg = TextLogic.trimSpaces(packageName ?: "")
         if (pkg.isEmpty() || pkg in NEVER_LIMIT) return null
         val rule = BurstLogic.normalize(useSeconds, lockSeconds) ?: return null
-        val name = TextLogic.takeCodePoints(TextLogic.collapseSpaces(label ?: ""), MAX_LABEL)
-        return AppLimit(pkg, name.ifEmpty { pkg }, rule, normalizeMessage(message))
+        // Saját maga, a sosem korlátozható és a kétszer felvett app kiesik.
+        val also = alsoLocks
+            .map { TextLogic.trimSpaces(it.packageName).let { p -> AppRef(p, cleanLabel(it.label, p)) } }
+            .filter { it.packageName.isNotEmpty() && it.packageName != pkg && it.packageName !in NEVER_LIMIT }
+            .distinctBy { it.packageName }
+            .take(MAX_ALSO_LOCKS)
+        return AppLimit(pkg, cleanLabel(label, pkg), rule, normalizeMessage(message), also)
     }
 
-    /** Meddig zár ez a szabály — vagy null, ha most használható. */
-    fun lockedUntil(limit: AppLimit, counters: Map<String, BurstLogic.State>, now: Long): Long? =
-        counters[limit.packageName]?.takeIf { BurstLogic.isCoolingDown(it, now) }?.cooldownUntil
+    private fun cleanLabel(label: String?, pkg: String): String =
+        TextLogic.takeCodePoints(TextLogic.collapseSpaces(label ?: ""), MAX_LABEL).ifEmpty { pkg }
+
+    /**
+     * Zárva van-e most ez az app — a saját szabálya vagy egy másik miatt, amelyik
+     * magával zárja. Ha több is tartja, a legkésőbb lejáró számít.
+     */
+    fun lockOn(
+        packageName: String?, limits: List<AppLimit>, counters: Map<String, BurstLogic.State>, now: Long,
+    ): Lock? = limits
+        .filter { l -> l.packageName == packageName || l.alsoLocks.any { it.packageName == packageName } }
+        .mapNotNull { l ->
+            counters[l.packageName]?.takeIf { BurstLogic.isCoolingDown(it, now) }?.let { Lock(l, it.cooldownUntil) }
+        }
+        .maxByOrNull { it.until }
+
+    /**
+     * Lazítás-e a csere: több használat, rövidebb szünet, levétel — vagy ha egy
+     * vele záruló app kikerül. Újat hozzátenni szigorítás.
+     */
+    fun isLoosening(current: AppLimit?, next: AppLimit?): Boolean {
+        if (BurstLogic.isLoosening(current?.rule, next?.rule)) return true
+        if (current == null || next == null) return false
+        val kept = next.alsoLocks.map { it.packageName }.toSet()
+        return current.alsoLocks.any { it.packageName !in kept }
+    }
 
     /**
      * A számlálók igazítása, ha az óra elmozdult.
@@ -142,8 +185,14 @@ object AppLimitMeter {
      */
     private const val FLUSH_SECONDS = 15.0
 
-    /** Elöl van, és zárva: ezt az appot most ki kell dobni. */
-    data class Hit(val limit: AppLimitLogic.AppLimit, val until: Long)
+    /** Elöl van, és zárva: ezt az appot most ki kell dobni. A [limit] az a szabály, amelyik tartja. */
+    data class Hit(val packageName: String, val limit: AppLimitLogic.AppLimit, val until: Long) {
+        /** A kidobott app neve — egy vele záruló appnál nem a szabályé. */
+        val label: String
+            get() = limit.alsoLocks.find { it.packageName == packageName }?.label ?: limit.label
+        /** Másik app ideje telt le, nem ezé. */
+        val byOther: Boolean get() = packageName != limit.packageName
+    }
 
     private var lastElapsed = 0L
     private var pendingPackage: String? = null
@@ -158,9 +207,12 @@ object AppLimitMeter {
         lastElapsed = elapsed
         if (pendingPackage != foreground) flush(now)
 
+        // Előbb a zár: egy vele záruló appnak nem kell saját szabály, és zárva
+        // töltött idő nem használat.
+        if (foreground == null) return null
+        hit(foreground, now)?.let { return it }
         val state = BreakerStore.state.value
         val limit = state.appLimits.find { it.packageName == foreground } ?: return null
-        hit(limit, now)?.let { return it }
 
         if (slice > 0) {
             pendingPackage = limit.packageName
@@ -168,7 +220,7 @@ object AppLimitMeter {
         }
         val used = state.appCounters[limit.packageName]?.usedSeconds ?: 0.0
         if (used + pendingSeconds >= limit.rule.burstSeconds || pendingSeconds >= FLUSH_SECONDS) flush(now)
-        return hit(limit, now)
+        return hit(foreground, now)
     }
 
     /** Senki nincs a telefonnál (sötét kijelző, zárolás, leállás): a kimaradt idő nem számít. */
@@ -178,8 +230,9 @@ object AppLimitMeter {
         lastElapsed = 0L
     }
 
-    private fun hit(limit: AppLimitLogic.AppLimit, now: Long): Hit? =
-        AppLimitLogic.lockedUntil(limit, BreakerStore.state.value.appCounters, now)?.let { Hit(limit, it) }
+    private fun hit(packageName: String, now: Long): Hit? = BreakerStore.state.value.let { s ->
+        AppLimitLogic.lockOn(packageName, s.appLimits, s.appCounters, now)?.let { Hit(packageName, it.source, it.until) }
+    }
 
     private fun align(now: Long, clock: AppLimitLogic.Clock) {
         if (!AppLimitLogic.clockMoved(BreakerStore.state.value.appClock, clock)) return

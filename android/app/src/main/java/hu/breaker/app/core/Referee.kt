@@ -613,14 +613,16 @@ object Referee {
 
     /**
      * App-időkorlát felvétele vagy módosítása. Felvenni, kevesebb használatra
-     * vagy hosszabb szünetre állítani szigorítás, a szöveg pedig a felhasználó
-     * saját mondata — ezek azonnal élnek. Több használat vagy rövidebb szünet
-     * próbatétel. A futó szünetet a csere nem rövidíti.
+     * vagy hosszabb szünetre állítani, vele záruló appot hozzátenni szigorítás, a
+     * szöveg pedig a felhasználó saját mondata — ezek azonnal élnek. Több
+     * használat, rövidebb szünet vagy egy vele záruló app kivétele próbatétel. A
+     * futó szünetet a csere nem rövidíti.
      */
     fun setAppLimit(
         packageName: String, label: String, useSeconds: Long?, lockSeconds: Long?, message: String, now: Long,
+        alsoLocks: List<AppLimitLogic.AppRef> = emptyList(),
     ): LimitChangeResult {
-        val next = AppLimitLogic.normalize(packageName, label, useSeconds, lockSeconds, message)
+        val next = AppLimitLogic.normalize(packageName, label, useSeconds, lockSeconds, message, alsoLocks)
             ?: throw if (packageName in AppLimitLogic.NEVER_LIMIT) {
                 RefereeException("Ez az app nem korlátozható: a telefon működéséhez kell.", "PROTECTED_APP")
             } else {
@@ -636,7 +638,7 @@ object Referee {
         var result: LimitChangeResult? = null
         BreakerStore.mutate { state ->
             val current = state.appLimits.find { it.packageName == packageName }
-            val loosening = BurstLogic.isLoosening(current?.rule, next?.rule)
+            val loosening = AppLimitLogic.isLoosening(current, next)
             // Másik app szigorítása futó próbatétel mellett is mehet; UGYANEZÉ
             // nem, mert a teljesítés felülírná a szigorúbb számokat.
             if (state.session != null && (loosening || state.session.pendingAppPackage == packageName)) {

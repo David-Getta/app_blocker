@@ -74,7 +74,7 @@ class AppLimitGuard(
         }
         val front = UsageTracker.foregroundPackage(context, now)
         val hit = AppLimitMeter.tick(front, now, clock(now))
-        if (hit == null || hit.limit.packageName in AppLimitAccess.neverLimit(context)) {
+        if (hit == null || hit.packageName in AppLimitAccess.neverLimit(context)) {
             main.post { refresh(front, now) }
             return
         }
@@ -110,15 +110,17 @@ class AppLimitGuard(
      */
     private fun refresh(front: String?, now: Long) {
         val hit = pageHit ?: return
-        val elsewhere = front != null && front != hit.limit.packageName && front !in AppLimitAccess.homePackages(context)
+        val elsewhere = front != null && front != hit.packageName && front !in AppLimitAccess.homePackages(context)
         if (now >= hit.until || elsewhere) hide() else pageCountdown?.text = remaining(hit, now)
     }
 
     private fun remaining(hit: AppLimitMeter.Hit, now: Long): String =
-        "${hit.limit.label}: még ${AppLimitLogic.countdown(hit.until - now)}"
+        "${hit.label}: még ${AppLimitLogic.countdown(hit.until - now)}" +
+            // Ha egy MÁSIK app ideje telt le, mondjuk ki, különben hibának látszana.
+            if (hit.byOther) "\n(${hit.limit.label} ideje telt le)" else ""
 
     private fun show(hit: AppLimitMeter.Hit, now: Long) {
-        if (page != null && pageHit?.limit == hit.limit) {
+        if (page != null && pageHit?.packageName == hit.packageName && pageHit?.limit == hit.limit) {
             pageHit = hit
             pageCountdown?.text = remaining(hit, now)
             return

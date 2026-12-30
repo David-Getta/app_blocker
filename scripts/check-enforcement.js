@@ -393,6 +393,11 @@ const WIRES = [
     lost: 'az app-időkorlát nem mérne semmit',
   },
   {
+    file: 'android/app/src/main/java/hu/breaker/app/ui/AppLimitCard.kt',
+    needle: 'message, System.currentTimeMillis(), alsoLocks,',
+    lost: 'a vele záruló appok kiválasztása sehová nem mentődne',
+  },
+  {
     file: 'android/app/src/main/java/hu/breaker/app/apps/AppLimitGuard.kt',
     needle: 'runCatching { show(hit, now) }',
     lost: 'a letelt idejű app fölött nem jelenne meg a felhasználó mondata',

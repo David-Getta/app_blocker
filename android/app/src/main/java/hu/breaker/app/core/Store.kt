@@ -843,11 +843,19 @@ object BreakerStore {
         put("packageName", l.packageName); put("label", l.label)
         put("useSeconds", l.rule.burstSeconds); put("lockSeconds", l.rule.cooldownSeconds)
         put("message", l.message)
+        put("alsoLocks", JSONArray(l.alsoLocks.map {
+            JSONObject().apply { put("packageName", it.packageName); put("label", it.label) }
+        }))
     }
 
     private fun appLimitFromJson(o: JSONObject): AppLimitLogic.AppLimit? = AppLimitLogic.normalize(
         o.optString("packageName"), o.optString("label"),
         o.optLong("useSeconds", 0), o.optLong("lockSeconds", 0), o.optString("message"),
+        o.optJSONArray("alsoLocks")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { AppLimitLogic.AppRef(it.optString("packageName"), it.optString("label")) }
+            }
+        } ?: emptyList(),
     )
 
     private fun stepToJson(step: Step): JSONObject = JSONObject().apply {

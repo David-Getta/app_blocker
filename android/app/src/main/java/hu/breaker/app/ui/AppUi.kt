@@ -2641,7 +2641,7 @@ private fun ChallengeScreen(
         "Kész. A megbízott lekerült."
     } else if (session.pendingAppPackage != null) {
         if (session.pendingAppLimit == null) "Kész. Az app-időkorlát lekerült."
-        else "Kész. Az új időkorlát életbe lépett. A futó szünetet még ki kell várni."
+        else "Kész. A lazább időkorlát életbe lépett. A futó szünetet az app még kivárja."
     } else if (session.pendingKeywords != null) {
         "Kész. A kulcsszó lekerült — a gépi böngésző már nem tilt vele."
     } else if (session.pendingLockdownWindows != null) {

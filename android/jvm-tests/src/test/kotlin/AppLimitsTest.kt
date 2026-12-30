@@ -222,6 +222,61 @@ class AppLimitsTest {
         assertTrue(state().appLimits.isEmpty())
     }
 
+    // ------------------------------------------------------------------ vele záruló appok
+
+    private val tiktok = AppLimitLogic.AppRef("com.tiktok", "TikTok")
+    private val insta = AppLimitLogic.AppRef("com.instagram", "Instagram")
+
+    private fun linked(vararg also: AppLimitLogic.AppRef, use: Long = 5, lock: Long = 5) =
+        Referee.setAppLimit(game, "Retro Bowl", use * 60, lock * 60, "", now, also.toList())
+
+    @Test fun `ha az egyik ideje letelik, a vele zarulok sem nyilnak meg`() {
+        linked(tiktok, insta)
+        assertNull(AppLimitMeter.tick(tiktok.packageName, now, boot), "a letelés előtt szabad")
+        val kicked = assertNotNull(play(now, 6 * minute))
+        for (ref in listOf(tiktok, insta)) {
+            val hit = assertNotNull(AppLimitMeter.tick(ref.packageName, kicked + minute, boot))
+            assertEquals(ref.label, hit.label)
+            assertTrue(hit.byOther)
+            assertEquals("Retro Bowl", hit.limit.label)
+            assertEquals(kicked + 5 * minute, hit.until)
+        }
+        assertFalse(assertNotNull(AppLimitMeter.tick(game, kicked + minute, boot)).byOther)
+        assertNull(AppLimitMeter.tick("com.whatsapp", kicked + minute, boot))
+        assertNull(AppLimitMeter.tick(tiktok.packageName, kicked + 5 * minute, boot), "a szünet végén ez is nyílik")
+    }
+
+    @Test fun `a vele zarulo app hasznalata nem fogyasztja a masik idejet, es nem zar vissza`() {
+        linked(tiktok)
+        assertNull(play(now, 20 * minute, tiktok.packageName))
+        assertNull(AppLimitMeter.tick(game, now + 20 * minute, boot))
+    }
+
+    @Test fun `ket szabaly kozul a kesobb lejaro tartja`() {
+        linked(tiktok, lock = 30)
+        Referee.setAppLimit(tiktok.packageName, "TikTok", 60, 60, "", now)
+        val own = assertNotNull(play(now, 2 * minute, tiktok.packageName))
+        assertEquals(own + minute, AppLimitMeter.tick(tiktok.packageName, own + 1, boot)?.until)
+        val g = assertNotNull(play(own + 1, 6 * minute))
+        assertEquals(g + 30 * minute, AppLimitMeter.tick(tiktok.packageName, g + 1, boot)?.until)
+    }
+
+    @Test fun `hozzatenni ingyen, kivenni probatetel`() {
+        assertTrue(linked().applied)
+        assertTrue(linked(tiktok, insta).applied)
+        assertFalse(linked(tiktok).applied)
+        assertEquals(2, state().appLimits.single().alsoLocks.size, "a próbatétel végéig marad")
+        solveSession()
+        assertEquals(listOf(tiktok), state().appLimits.single().alsoLocks)
+        assertTrue(linked(insta, tiktok, use = 4).applied, "a sorrend nem számít")
+    }
+
+    @Test fun `sajat maga, a tarcsazo es a ketszer felvett app kiesik a vele zarulok kozul`() {
+        linked(tiktok, tiktok, AppLimitLogic.AppRef(game, "x"), AppLimitLogic.AppRef("com.android.settings", "Beállítások"))
+        assertEquals(listOf(tiktok), state().appLimits.single().alsoLocks)
+        assertEquals(state().appLimits, roundTrip(state()).appLimits)
+    }
+
     // ------------------------------------------------------------------ tárolás
 
     @Test fun `a kizaras es a futo kerelem tuleli az app kiloveset`() {
