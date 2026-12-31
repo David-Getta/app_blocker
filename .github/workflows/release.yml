@@ -45,31 +45,28 @@ jobs:
               --notes-file - <<'NOTES'
           ## Mi újság ebben a verzióban
 
-          **App-időkorlát Androidon.** Egy telefonos app — például egy játék — a
-          beállított használat után kidob, és a beállított ideig nem enged vissza.
-          Például: 8 perc Retro Bowl után 5 perc szünet, a kijelzőn a saját mondatoddal:
-          „Olvass könyvet inkább.”
+          **App-időkorlát Androidon: más appok is zárulhatnak vele.** Ha az egyik app
+          ideje letelik, a szünet végéig a hozzá választott többi sem nyílik meg.
+          Például: 5 perc Retro Bowl után a TikTok is zárva van.
 
-          - A főképernyőn, az **App-időkorlát** kártyán az „App hozzáadása” gombbal
-            vehető fel. Minden appnak saját ideje és saját mondata van.
-          - Két engedély kell hozzá: a **Használati hozzáférés** és a **Megjelenítés
-            más alkalmazások felett**. A kártya mindkettőhöz odavisz, és kiírja, ha
-            valami hiányzik. Ha a kapcsoló szürke: Beállítások → Alkalmazások → Breaker
-            → három pont → Korlátozott beállítások engedélyezése.
-          - Felvenni és szigorítani azonnal lehet. Több használat, rövidebb szünet
-            vagy a levétel próbatétel; zárlat alatt egyik sem indítható.
-          - A szünet túléli az app kilövését és a telefon újraindítását, és az óra
-            átállítása sem rövidíti.
-          - Amíg van beállított app, a védelem a Breakerből nem kapcsolható ki. A
-            tárcsázó, a beállítások és a kezdőképernyő nem korlátozható.
+          - A korlát beállításánál, a **„Mi záruljon vele?”** résznél jelölhetők be az
+            appok, egyenként, vagy egy gombbal az összes korlátozott. Saját korlát nem
+            kell hozzájuk.
+          - A kijelzőn látszik, melyik app ideje telt le.
+          - A kapcsolat egyirányú: a TikTok használata nem fogyasztja a Retro Bowl
+            idejét. Ha oda-vissza kell, a TikToknak is adj korlátot.
+          - Hozzátenni azonnal lehet, kivenni próbatétel.
+          - Az üzenet nem kötelező, és ezt most a felirata is egyértelműen mondja.
 
-          **Őszinte korlátok:**
+          A meglévő korlátok maradnak, ahogy vannak.
 
-          - Ez nem rendszerzár: a két engedély a telefon beállításaiban visszavonható.
-          - A kidobás pár másodpercet késhet, és osztott képernyőn vagy lebegő
-            ablakban nem biztos, hogy észreveszi az appot.
-          - Újraindítás és óraállítás együtt rövidítheti a futó szünetet.
-          - Csak azon a telefonon él, ahol beállítottad; a szinkron nem viszi át.
+          **Újdonság a v0.4.261 óta: az app-időkorlát.** Egy telefonos app a beállított
+          használat után kidob, és a beállított ideig nem enged vissza. Két engedély
+          kell hozzá: a **Használati hozzáférés** és a **Megjelenítés más alkalmazások
+          felett**; az App-időkorlát kártya mindkettőhöz odavisz.
+
+          **Őszinte korlát:** ez nem rendszerzár. A két engedély a telefon
+          beállításaiban visszavonható, és a kidobás pár másodpercet késhet.
 
           Windowson, macOS-en és iPhone-on semmi nem változott.
           NOTES
