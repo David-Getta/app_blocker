@@ -596,13 +596,13 @@ private fun HomeScreen(now: Long, vpnRunning: Boolean, onOpenChallenge: () -> Un
                         Button(onClick = { startProtection() }) { Text("Védelem bekapcsolása") }
                     }
                 }
-            } else if (state.sites.isEmpty() && state.appLimits.isEmpty()) {
+            } else if (state.sites.isEmpty()) {
                 OutlinedButton(onClick = { BreakerVpnService.stop(context) }) {
                     Text("Védelem kikapcsolása")
                 }
             } else {
                 Text(
-                    "A védelem az appból nem kapcsolható ki, amíg van blokkolt oldal vagy app-időkorlát. " +
+                    "A védelem az appból nem kapcsolható ki, amíg van blokkolt oldal. " +
                         "(A rendszer VPN-beállítása erősebb nálunk — ha ott kapcsolod ki, szólni fogunk.)",
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1022,8 +1022,13 @@ private fun HomeScreen(now: Long, vpnRunning: Boolean, onOpenChallenge: () -> Un
             )
 
             AppLimitCard(
-                state = state, now = now, vpnRunning = vpnRunning,
+                state = state, now = now,
                 onOpenChallenge = onOpenChallenge, onError = { flowError = it },
+                // Aki csak appot korlátoz, annak a védelem bekapcsolása sosem kéri el az
+                // értesítési engedélyt — pedig ha nem tud kidobni, arról értesítés szól.
+                onSaved = {
+                    if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
             )
 
             // ÉRTESÍTÉSEK. A szünet vége, a betelő keret, a közelgő heti ablak és a

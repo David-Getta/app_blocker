@@ -383,8 +383,8 @@ const WIRES = [
   // AZ APP-IDŐKORLÁT LÁNCA: a mérő, az őr, a kidobás és a kapuk. Bármelyik
   // kiesésével a kártya ott áll, a játék meg megy tovább.
   {
-    file: 'android/app/src/main/java/hu/breaker/app/vpn/BreakerVpnService.kt',
-    needle: 'appLimitGuard.start()',
+    file: 'android/app/src/main/java/hu/breaker/app/apps/AppLimitService.kt',
+    needle: '.also { it.start() }',
     lost: 'az app-időkorlát őre el sem indulna',
   },
   {
@@ -418,14 +418,14 @@ const WIRES = [
     lost: 'az app-időkorlát lazítása próbatétel nélkül menne',
   },
   {
-    file: 'android/app/src/main/java/hu/breaker/app/ui/AppUi.kt',
-    needle: 'state.sites.isEmpty() && state.appLimits.isEmpty()',
-    lost: 'app-időkorlát mellett a védelem egy koppintással kikapcsolható lenne',
+    file: 'android/app/src/main/java/hu/breaker/app/ui/AppLimitCard.kt',
+    needle: 'if (hasLimits) AppLimitService.ensure(context)',
+    lost: 'az első app-időkorlát felvétele után semmi nem figyelne',
   },
   {
     file: 'android/app/src/main/java/hu/breaker/app/vpn/BootReceiver.kt',
-    needle: 'hasSites || hasAppLimits',
-    lost: 'újraindítás után az app-időkorlát nem indulna újra',
+    needle: 'AppLimitService.ensure(context)',
+    lost: 'újraindítás vagy frissítés után az app-időkorlát nem indulna újra',
   },
   // A CSATORNA-SZŰRŐ LÁNCA. Négy szem, és bármelyik kiesésével a szűrő
   // némán díszletté válik: az appban ott áll, a böngésző meg mindent enged.

@@ -66,11 +66,23 @@
                 android:value="dns-content-filter-vpn" />
         </service>
 
+        <!-- Az app-időkorlát saját szolgáltatása: nem VPN, ezért egy másik VPN
+             mellett is fut. Csak addig él, amíg van korlátozott app. -->
+        <service
+            android:name=".apps.AppLimitService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="user-set-app-time-limits" />
+        </service>
+
         <receiver
             android:name=".vpn.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import hu.breaker.app.apps.AppLimitAccess
+import hu.breaker.app.apps.AppLimitService
 import hu.breaker.app.core.AppLimitLogic
 import hu.breaker.app.core.AppState
 import hu.breaker.app.core.BurstLogic
@@ -57,10 +59,15 @@ private val APP_LOCK_CHOICES_MIN = listOf(5, 10, 15, 30, 60)
  */
 @Composable
 internal fun AppLimitCard(
-    state: AppState, now: Long, vpnRunning: Boolean,
-    onOpenChallenge: () -> Unit, onError: (String) -> Unit,
+    state: AppState, now: Long,
+    onOpenChallenge: () -> Unit, onError: (String) -> Unit, onSaved: () -> Unit,
 ) {
     val context = LocalContext.current
+    val running by AppLimitService.running.collectAsState()
+    // Az első korlát felvételekor, és minden megnyitáskor: ha a rendszer közben
+    // leállította, innen mindig visszaindítható.
+    val hasLimits = state.appLimits.isNotEmpty()
+    LaunchedEffect(hasLimits) { if (hasLimits) AppLimitService.ensure(context) }
     var picking by remember { mutableStateOf(false) }
     // Amit épp szerkesztünk: csomagnév és név. A szabályt az állapotból olvassuk.
     var editing by remember { mutableStateOf<AppLimitAccess.AppChoice?>(null) }
@@ -75,10 +82,11 @@ internal fun AppLimitCard(
             Text(
                 "Egy telefonos app — például egy játék — ennyi használat után kidob, és ennyi ideig nem " +
                     "enged vissza. Más appokat is zárhat magával, és ha akarod, a saját mondatodat írja ki. " +
-                    "Felvenni és szigorítani azonnal megy; lazítani vagy levenni próbatétel.",
+                    "Felvenni és szigorítani azonnal megy; lazítani vagy levenni próbatétel. Másik VPN " +
+                    "mellett is működik.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (state.appLimits.isNotEmpty()) MissingAccess(context, usageOk, overlayOk, vpnRunning)
+            if (state.appLimits.isNotEmpty()) MissingAccess(context, usageOk, overlayOk, running)
             state.appLimits.forEach { limit ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 AppLimitRow(
@@ -120,6 +128,7 @@ internal fun AppLimitCard(
             others = state.appLimits.filter { it.packageName != app.packageName }
                 .map { AppLimitLogic.AppRef(it.packageName, it.label) },
             onDismiss = { editing = null },
+            onSaved = { editing = null; onSaved() },
             onChallenge = { editing = null; onOpenChallenge() },
         )
     }
@@ -127,17 +136,15 @@ internal fun AppLimitCard(
 
 /** Ami nélkül a korlát nem dob ki senkit — kimondva, a gombbal, ami odavisz. */
 @Composable
-private fun MissingAccess(context: Context, usageOk: Boolean, overlayOk: Boolean, vpnRunning: Boolean) {
-    if (usageOk && overlayOk && vpnRunning) return
+private fun MissingAccess(context: Context, usageOk: Boolean, overlayOk: Boolean, running: Boolean) {
+    if (usageOk && overlayOk && running) return
     Text(
         "Most nem dob ki: hiányzik hozzá valami.",
         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error,
     )
-    if (!vpnRunning) {
-        Text(
-            "A védelem nem fut. Fent, a „Védelem bekapcsolása” gombbal indítható.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+    if (!running) {
+        Text("Az időkorlát háttérszolgáltatása nem fut.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { AppLimitService.ensure(context) }) { Text("Elindítás") }
     }
     if (!usageOk) {
         Text("Használati hozzáférés: ebből látja a Breaker, melyik app van elöl.", style = MaterialTheme.typography.bodySmall)
@@ -307,7 +314,7 @@ private fun AlsoLocksDialog(
 @Composable
 private fun AppLimitDialog(
     app: AppLimitAccess.AppChoice, current: AppLimitLogic.AppLimit?, others: List<AppLimitLogic.AppRef>,
-    onDismiss: () -> Unit, onChallenge: () -> Unit,
+    onDismiss: () -> Unit, onSaved: () -> Unit, onChallenge: () -> Unit,
 ) {
     var alsoLocks by remember { mutableStateOf(current?.alsoLocks ?: emptyList()) }
     var pickingAlso by remember { mutableStateOf(false) }
@@ -362,7 +369,7 @@ private fun AppLimitDialog(
                         app.packageName, app.label, useMin?.let { it * 60L }, lockMin?.let { it * 60L },
                         message, System.currentTimeMillis(), alsoLocks,
                     )
-                    if (r.applied) onDismiss() else onChallenge()
+                    if (r.applied) onSaved() else onChallenge()
                 } catch (e: Referee.RefereeException) {
                     error = e.message
                 }

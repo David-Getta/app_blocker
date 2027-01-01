@@ -28,6 +28,10 @@
       Hétfő reggel egy mondat az elmúlt hét napról — a gépen a felület mondja,
       itt a szűrő szolgáltatása, ami az app nélkül is fut. A szöveget a mag adja.
     -->
+    <string name="vpn_revoked_app_limits">Az app-időkorlátok közben tovább működnek.</string>
+    <!-- Az app-időkorlát saját szolgáltatása, a szűrőtől függetlenül. -->
+    <string name="app_limit_running_title">App-időkorlát fut</string>
+    <string name="app_limit_running_text">Figyeli a korlátozott appok idejét. Másik VPN mellett is működik.</string>
     <!-- Betelt app-időkorlát, de a rendszer nem engedi a kidobást: ne maradjon csendben hatástalan. -->
     <string name="app_limit_blind_title">Letelt az időd: %1$s</string>
     <string name="app_limit_blind_text">A Breaker most nem tud kidobni, mert hiányzik a „Megjelenítés más alkalmazások felett” engedély. A Breakerben, az App-időkorlát kártyán adhatod meg.</string>

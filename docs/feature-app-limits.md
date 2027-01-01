@@ -39,6 +39,13 @@ lap ki is mondja, melyik app miatt van zárva a másik.
   zárja. Ha oda-vissza kell, a TikToknak is adj korlátot, és kösd hozzá a másikat.
 - Hozzátenni ingyen van, kivenni próbatétel.
 
+## Másik VPN mellett
+
+Androidon egyszerre egy VPN futhat, és a Breaker oldal-szűrője VPN-ként fut. Aki
+másikat kapcsol be, annál az oldalak tiltása leáll. Az **app-időkorlát nem**: saját
+szolgáltatása van, nem kell hozzá VPN, és a védelem bekapcsolása sem. Ezért egy
+második, halk értesítés is látszik („App-időkorlát fut”), amíg van korlátozott app.
+
 ## A szabályok
 
 - **Szigorítani ingyen van**: felvenni, kevesebb használatra vagy hosszabb
@@ -51,8 +58,7 @@ lap ki is mondja, melyik app miatt van zárva a másik.
 - Sötét kijelzőn vagy zárolt telefonon nem telik a használat, a szünet igen.
 - A szünet túléli az app kilövését és az újraindítást. Az óra átállítása nem
   rövidíti.
-- Amíg van app-időkorlát, a védelem az appból nem kapcsolható ki, és a mérés
-  nem függ a statisztika kapcsolójától.
+- A mérés nem függ a statisztika kapcsolójától, és a szűrőtől sem.
 
 A tárcsázó, a hívásfelület, a rendszer beállításai, a kezdőképernyő és a Breaker
 maga **nem korlátozható**: a telefon maradjon telefon, és az engedély legyen
@@ -74,6 +80,7 @@ visszavonható.
 - `core/AppLimits.kt` — a szabály, a számláló, az óra igazítása. JVM-en tesztelt
   (`AppLimitsTest.kt`).
 - `core/Referee.kt` — `setAppLimit`, `removeAppLimit`: a lazítás kapuja.
-- `apps/AppLimitGuard.kt` — a kidobás és a lap, a szűrő szolgáltatásában.
+- `apps/AppLimitService.kt` — a saját szolgáltatás: addig fut, amíg van korlátozott app.
+- `apps/AppLimitGuard.kt` — a kidobás és a lap.
 - `apps/AppLimitAccess.kt` — engedélyek, app-lista, kivételek.
 - `ui/AppLimitCard.kt` — a kártya és a párbeszédek.

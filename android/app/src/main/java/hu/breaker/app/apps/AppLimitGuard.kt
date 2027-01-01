@@ -27,14 +27,16 @@ import hu.breaker.app.usage.UsageTracker
  * az az app épp ki van zárva, a kezdőképernyőre küldi a felhasználót, és egy
  * teljes képernyős lapon kiírja a saját mondatát.
  *
- * A szűrő szolgáltatásában él, mert az fut akkor is, ha a Breaker nincs nyitva.
- * ŐSZINTE KORLÁT: ez nem rendszerzár. Ha a két engedély valamelyike hiányzik,
- * vagy a védelem áll, nem dob ki senkit — a felület ezt ki is mondja.
+ * A saját szolgáltatásában él (AppLimitService), nem a szűrőében: egy másik VPN
+ * mellett is fut. ŐSZINTE KORLÁT: ez nem rendszerzár. Ha a két engedély
+ * valamelyike hiányzik, nem dob ki senkit — a felület ezt ki is mondja.
  */
 class AppLimitGuard(
     private val context: Context,
     /** Betelt, de nincs engedély a kidobáshoz — szünetenként egyszer szól. */
     private val onCannotKick: (AppLimitLogic.AppLimit) -> Unit,
+    /** Nincs több korlátozott app — a szolgáltatás leállhat. */
+    private val onNothingToWatch: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var timer: java.util.Timer? = null
@@ -65,7 +67,13 @@ class AppLimitGuard(
 
     private fun step() {
         val now = System.currentTimeMillis()
-        if (BreakerStore.state.value.appLimits.isEmpty() || !UsageTracker.hasUsageAccess(context) ||
+        if (BreakerStore.state.value.appLimits.isEmpty()) {
+            AppLimitMeter.idle(now)
+            main.post { hide() }
+            onNothingToWatch()
+            return
+        }
+        if (!UsageTracker.hasUsageAccess(context) ||
             !UsageTracker.userPresent(context)
         ) {
             AppLimitMeter.idle(now)

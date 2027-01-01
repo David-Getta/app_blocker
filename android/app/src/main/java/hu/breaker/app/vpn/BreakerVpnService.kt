@@ -28,7 +28,7 @@ import hu.breaker.app.core.DohHosts
 import hu.breaker.app.core.Focus
 import hu.breaker.app.core.LockdownLogic
 import hu.breaker.app.core.Referee
-import hu.breaker.app.apps.AppLimitGuard
+import hu.breaker.app.apps.AppLimitService
 import hu.breaker.app.usage.UsageTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,10 +84,6 @@ class BreakerVpnService : VpnService() {
         private const val NOTIF_FOCUS_WINDOW_SOON_ID = 11
         private const val FOCUS_WINDOW_CHANNEL_ID = "breaker_focus_window"
 
-        /** Betelt app-időkorlát, de nincs engedély a kidobáshoz — saját csatornán. */
-        private const val NOTIF_APP_LIMIT_ID = 12
-        private const val APP_LIMIT_CHANNEL_ID = "breaker_app_limit"
-
         private val _running = MutableStateFlow(false)
         val running: StateFlow<Boolean> get() = _running
 
@@ -119,15 +115,6 @@ class BreakerVpnService : VpnService() {
     private var digestDoneKey: String? = null
     private var digestCheckedAt: Long = 0L
     private var usageTimer: java.util.Timer? = null
-    /** Az app-időkorlát őre: a szűrővel együtt él, saját, sűrűbb körrel. */
-    private val appLimitGuard by lazy {
-        AppLimitGuard(this) { limit ->
-            notifyOnce(
-                NOTIF_APP_LIMIT_ID, getString(R.string.app_limit_blind_title, limit.label),
-                getString(R.string.app_limit_blind_text), APP_LIMIT_CHANNEL_ID, "App-időkorlát",
-            )
-        }
-    }
     /** hoszt → az utoljára számolt megakadás ideje; csak a szűrő szálán, nem tárolódik */
     private val hitSeen = HashMap<String, Long>()
     /** A már kimondott lépcső („nap:lépcső”): naponta lépcsőnként egyszer; egy újraindítás legfeljebb egy duplát enged. */
@@ -652,7 +639,9 @@ class BreakerVpnService : VpnService() {
         BreakerStore.mutate { it.copy(protectionOn = true) }
         readerThread = Thread({ readLoop(pfd) }, "breaker-tun-reader").also { it.start() }
         startUsageSampling()
-        appLimitGuard.start()
+        // Az app-időkorlátnak saját szolgáltatása van; ha a rendszer leállította,
+        // a szűrő indulása azt is visszahozza.
+        AppLimitService.ensure(this)
     }
 
     /**
@@ -847,6 +836,10 @@ class BreakerVpnService : VpnService() {
         // The user (or another VPN app) pulled the plug. We cannot silently
         // re-establish without consent — surface it loudly instead.
         shutdown()
+        // Az app-időkorlát nem a VPN-en múlik: aki másik VPN-re vált, tudja meg,
+        // mi maradt meg és mi nem.
+        val revokedText = getString(R.string.vpn_revoked_text) +
+            if (BreakerStore.state.value.appLimits.isNotEmpty()) " " + getString(R.string.vpn_revoked_app_limits) else ""
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Breaker védelem", NotificationManager.IMPORTANCE_HIGH),
@@ -859,7 +852,8 @@ class BreakerVpnService : VpnService() {
             Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle(getString(R.string.vpn_revoked_title))
-                .setContentText(getString(R.string.vpn_revoked_text))
+                .setContentText(revokedText)
+                .setStyle(Notification.BigTextStyle().bigText(revokedText))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build(),
@@ -872,7 +866,6 @@ class BreakerVpnService : VpnService() {
         usageTimer?.cancel()
         usageTimer = null
         runCatching { UsageTracker.flush() } // do not lose buffered measurement
-        appLimitGuard.stop()
         _running.value = false
         BreakerStore.mutate { it.copy(protectionOn = false) }
         try { tun?.close() } catch (_: Exception) { }
@@ -883,7 +876,6 @@ class BreakerVpnService : VpnService() {
     override fun onDestroy() {
         stopping = true
         usageTimer?.cancel()
-        appLimitGuard.stop()
         resolverPool.shutdownNow()
         try { tun?.close() } catch (_: Exception) { }
         super.onDestroy()
