@@ -45,28 +45,27 @@ jobs:
               --notes-file - <<'NOTES'
           ## Mi újság ebben a verzióban
 
-          **App-időkorlát Androidon: más appok is zárulhatnak vele.** Ha az egyik app
-          ideje letelik, a szünet végéig a hozzá választott többi sem nyílik meg.
-          Például: 5 perc Retro Bowl után a TikTok is zárva van.
+          **Az app-időkorlát Androidon másik VPN mellett is működik.** Androidon egyszerre
+          egy VPN futhat, és a Breaker szűrője is az. Aki eddig másikat kapcsolt be, annál
+          az app-időkorlát is leállt. Mostantól külön fut a háttérben:
 
-          - A korlát beállításánál, a **„Mi záruljon vele?”** résznél jelölhetők be az
-            appok, egyenként, vagy egy gombbal az összes korlátozott. Saját korlát nem
-            kell hozzájuk.
-          - A kijelzőn látszik, melyik app ideje telt le.
-          - A kapcsolat egyirányú: a TikTok használata nem fogyasztja a Retro Bowl
-            idejét. Ha oda-vissza kell, a TikToknak is adj korlátot.
-          - Hozzátenni azonnal lehet, kivenni próbatétel.
-          - Az üzenet nem kötelező, és ezt most a felirata is egyértelműen mondja.
+          - Nem kell hozzá VPN, és a védelmet sem kell hozzá bekapcsolni.
+          - A telefon újraindítása és az app frissítése után magától visszaindul. Ha
+            mégsem fut, az App-időkorlát kártya kiírja, és ott elindítható.
+          - Amíg van korlátozott app, egy második, halk értesítés is látszik
+            („App-időkorlát fut”). Ezt az Android kéri; külön elnémítható.
 
-          A meglévő korlátok maradnak, ahogy vannak.
+          A meglévő korlátok maradnak. A frissítés után egyszer nyisd meg a Breakert.
 
-          **Újdonság a v0.4.261 óta: az app-időkorlát.** Egy telefonos app a beállított
-          használat után kidob, és a beállított ideig nem enged vissza. Két engedély
-          kell hozzá: a **Használati hozzáférés** és a **Megjelenítés más alkalmazások
-          felett**; az App-időkorlát kártya mindkettőhöz odavisz.
+          **Őszinte korlátok:**
 
-          **Őszinte korlát:** ez nem rendszerzár. A két engedély a telefon
-          beállításaiban visszavonható, és a kidobás pár másodpercet késhet.
+          - A weboldalak tiltása másik VPN mellett továbbra is leáll, mert ahhoz kell a
+            Breaker saját szűrője. Erről értesítés szól.
+          - Az app-időkorlát nem rendszerzár: a két engedélye a telefon beállításaiban
+            visszavonható, és a kidobás pár másodpercet késhet.
+
+          Androidon az oldalak szűrője is magától visszaindul az app frissítése után, ha
+          van tiltott oldal.
 
           Windowson, macOS-en és iPhone-on semmi nem változott.
           NOTES
