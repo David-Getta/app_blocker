@@ -8,6 +8,7 @@ kettővel korábbiban.
 
 | Verzió | Nap | Mi újság |
 |---|---|---|
+| v0.4.263 | 2027-01-01 | az app-időkorlát másik VPN mellett is működik |
 | v0.4.262 | 2026-12-31 | más appok is zárulhatnak az időkorláttal |
 | v0.4.261 | 2026-12-28 | app-időkorlát Androidon |
 | v0.4.260 | 2026-10-25 | macOS-en a háttérszolgáltatás a saját, védett helyéről fut |
